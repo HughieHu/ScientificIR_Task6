@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sci-BrowseComp — Question Generation Constraints</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;color:#1a1a2e;line-height:1.65}
+a{color:inherit;text-decoration:none}
+
+.page{max-width:940px;margin:0 auto;padding:36px 20px 80px}
+header{margin-bottom:32px}
+header h1{font-size:1.5rem;font-weight:700;letter-spacing:-.02em;margin-bottom:8px}
+header p{font-size:.9rem;color:#555;max-width:700px;line-height:1.6}
+
+/* tabs */
+.tabs{display:flex;gap:8px;margin-bottom:26px;flex-wrap:wrap}
+.tab{padding:7px 20px;border-radius:20px;cursor:pointer;font-size:.85rem;font-weight:600;border:2px solid transparent;transition:.15s}
+.tab[data-d="cs"]{--c:#4A90D9}.tab[data-d="hc"]{--c:#27AE8F}.tab[data-d="ns"]{--c:#8E44AD}.tab[data-d="hum"]{--c:#E67E22}
+.tab.active{background:var(--c);border-color:var(--c);color:#fff}
+.tab:not(.active){background:#fff;color:#555;border-color:#ddd}
+.tab:not(.active):hover{border-color:#aaa}
+
+/* card */
+.qcard{background:#fff;border-radius:14px;padding:26px 28px 22px;margin-bottom:22px;box-shadow:0 2px 14px rgba(0,0,0,.07);border-left:4px solid var(--dc)}
+.qcard-label{font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dc);margin-bottom:12px}
+
+/* seed row */
+.seed-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.arrow{font-size:.9rem;color:#bbb;font-weight:300}
+.seed-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:.78rem;font-weight:500;cursor:pointer;border:1.5px solid;transition:.12s;max-width:320px}
+.seed-pill:hover{opacity:.78}
+.seed-pill.src{border-color:#3B82F6;color:#1E40AF;background:rgba(59,130,246,.07)}
+.seed-pill.cit{border-color:#10B981;color:#065F46;background:rgba(16,185,129,.07)}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex-shrink:0}
+.seed-pill.src .dot{background:#3B82F6}
+.seed-pill.cit .dot{background:#10B981}
+
+/* question text */
+.qtext{font-size:.975rem;color:#222;line-height:1.9;margin-bottom:20px}
+.ref-hl{border-radius:3px;cursor:pointer;padding:1px 2px;transition:filter .12s;position:relative}
+.ref-hl:hover{filter:brightness(.88)}
+
+/* legend */
+.legend-section{border-top:1px solid #f0f0f0;padding-top:14px}
+.legend-title{font-size:.72rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:#999;margin-bottom:8px}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.leg{display:flex;align-items:center;gap:7px;font-size:.78rem;color:#444;cursor:pointer;padding:4px 10px;border-radius:12px;border:1px solid #e8e8e8;background:#fafafa;transition:.12s;max-width:300px}
+.leg:hover{border-color:#bbb;background:#f3f3f3}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.leg-tag{font-size:.68rem;padding:1px 6px;border-radius:8px;font-weight:600;margin-left:2px}
+.leg-tag.src-tag{background:rgba(59,130,246,.12);color:#1E40AF}
+.leg-tag.cit-tag{background:rgba(16,185,129,.12);color:#065F46}
+.leg-tag.ref-tag{background:#f5f5f5;color:#666}
+
+/* popup */
+#popup{position:fixed;z-index:9999;width:360px;background:#fff;border-radius:12px;padding:18px 20px 16px;box-shadow:0 8px 40px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.06);display:none}
+#popup.visible{display:block}
+.pop-close{position:absolute;top:10px;right:13px;font-size:1.1rem;cursor:pointer;color:#aaa;line-height:1}
+.pop-close:hover{color:#333}
+.pop-kind{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;padding:2px 8px;border-radius:8px;display:inline-block}
+.pop-kind.k-ref{background:#f0f0f0;color:#555}
+.pop-kind.k-src{background:rgba(59,130,246,.1);color:#1E40AF}
+.pop-kind.k-cit{background:rgba(16,185,129,.1);color:#065F46}
+.pop-title{font-size:.875rem;font-weight:700;line-height:1.45;margin-bottom:10px;padding-right:18px}
+.pop-title a:hover{text-decoration:underline}
+.pop-row{font-size:.78rem;margin-bottom:5px;display:flex;gap:6px;align-items:baseline}
+.pop-row strong{color:#333;white-space:nowrap;min-width:52px}
+.pop-row span{color:#555}
+.pop-divider{border:none;border-top:1px solid #eee;margin:10px 0 8px}
+.pop-contrib{font-size:.8rem;color:#444;line-height:1.55}
+
+@media(max-width:600px){.qcard{padding:18px 15px 16px}.page{padding:20px 12px 60px}#popup{width:calc(100vw - 16px);max-width:360px}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Sci-BrowseComp &mdash; Question Generation Constraints</h1>
+    <p>Each question was generated from two <strong>seed papers</strong> (blue &amp; green) sharing <strong>intersected references</strong> (orange/purple/etc.). Highlighted phrases show exactly which paper steered that concept. Click any highlight to see the paper and its role.</p>
+  </header>
+  <div class="tabs">
+    <div class="tab active" data-d="cs">Computer Science</div>
+    <div class="tab" data-d="hc">Healthcare</div>
+    <div class="tab" data-d="ns">Natural Science</div>
+    <div class="tab" data-d="hum">Humanities</div>
+  </div>
+  <div id="questions"></div>
+</div>
+
+<div id="popup">
+  <span class="pop-close" id="popClose">&times;</span>
+  <div class="pop-kind" id="popKind"></div>
+  <div class="pop-title" id="popTitle"></div>
+  <div id="popBody"></div>
+</div>
+
+<script>
+const SRC_COLOR='#3B82F6', CIT_COLOR='#10B981';
+const REF_COLORS=["#E07B54","#C86DD4","#D4A035","#59A8A8","#D45F6D","#7B8CD4","#A8C45A","#D48C59"];
+const DOMAIN_COLOR={cs:"#4A90D9",hc:"#27AE8F",ns:"#8E44AD",hum:"#E67E22"};
+const DOMAIN_LABEL={cs:"Computer Science",hc:"Healthcare",ns:"Natural Science",hum:"Humanities"};
+
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const DATA = {
+cs:[
+{
+  source:{title:"ControlVideo: Training-free Controllable Text-to-Video Generation",pid:"529191401a8a5f0a8bdb2a1c01301d76af585a3a"},
+  cited: {title:"AnimateDiff: Animate Your Personalized Text-to-Image Diffusion Models without Specific Tuning",pid:"c1caa303549764d220ff17dc1785985dd1ba6047"},
+  question:"I keep wondering whether simply attaching temporal components to a pre-trained image diffusion backbone can ever fully overcome the static assumptions baked into its design. These systems rely on a conditional control mechanism and a latent generative formulation originally optimized for single-frame synthesis and personalization, not structured evolution over time. Even when motion adapters, cross-frame attention, or specialized sampling strategies are introduced, the underlying denoising process still treats each frame as a variant of an image prior. This makes me question whether there is an inherent ceiling on temporal coherence and controllability. At what point do incremental add-ons stop being enough, requiring a fundamentally time-aware generative formulation instead?",
+  refs:[
+    {id:"r0",title:"Adding Conditional Control to Text-to-Image Diffusion Models",role_src:"Core methodology (ControlNet adapter)",role_cit:"Core methodology (ControlNet adapter)",explanation:"Both papers build on ControlNet as a primary architectural component for conditional control — its limitations in temporal settings motivate the ceiling question.",pid:"efbe97d20c4ffe356e8826c01dc550bacc405add"},
+    {id:"r1",title:"Denoising Diffusion Probabilistic Models",role_src:"Formal generative framework",role_cit:"Background framework",explanation:"DDPM is the theoretical foundation whose frame-by-frame denoising logic both papers inherit, and which the question identifies as the root of static-image assumptions.",pid:"5c126ae3421f05768d8edd97ecd44b1364e2c99a"},
+    {id:"r2",title:"DreamBooth: Fine Tuning Text-to-Image Diffusion Models for Subject-Driven Generation",role_src:"Background prior work",role_cit:"Background / basis for AnimateDiff's use case",explanation:"DreamBooth establishes the personalization paradigm — AnimateDiff animates personalized models; the question flags personalization as a static-image objective misaligned with video.",pid:"5b19bf6c3f4b25cac96362c98b930cf4b37f6744"},
+    {id:"r3",title:"High-Resolution Image Synthesis with Latent Diffusion Models",role_src:"Background prior work",role_cit:"Core backbone (Stable Diffusion = LDM)",explanation:"Stable Diffusion (LDM) is the shared image-synthesis backbone. AnimateDiff directly extends it; the question asks whether this single-frame-optimized architecture can ever fully support video.",pid:"c10075b3b6b5c94dd29cdf8ef61da5bdf86e9ee3"}
+  ],
+  annotations:[
+    {phrase:"attaching temporal components to a pre-trained image diffusion backbone",type:"source",contribution:"ControlVideo's central approach: plug temporal control modules onto a frozen T2I backbone without retraining — the premise the question interrogates."},
+    {phrase:"static assumptions",type:"source",contribution:"ControlVideo's core problem: image diffusion models carry 'static assumptions' (single-frame optimization) that temporal add-ons must overcome — this tension is what ControlVideo tries to resolve."},
+    {phrase:"conditional control mechanism",refId:"r0"},
+    {phrase:"latent generative formulation",refId:"r3"},
+    {phrase:"single-frame synthesis",refId:"r3"},
+    {phrase:"personalization",refId:"r2"},
+    {phrase:"motion adapters",type:"cited",contribution:"AnimateDiff's key contribution: lightweight motion modules inserted between transformer blocks of a frozen T2I model to induce animation."},
+    {phrase:"cross-frame attention",type:"source",contribution:"ControlVideo's mechanism for temporal consistency: cross-frame attention links frames during denoising to maintain structural coherence."},
+    {phrase:"specialized sampling strategies",refId:"r1"},
+    {phrase:"denoising process",refId:"r1"},
+    {phrase:"image prior",refId:"r3"},
+    {phrase:"temporal coherence and controllability",type:"source",contribution:"ControlVideo's dual objective — 'Training-free Controllable Text-to-Video Generation' targets both temporal coherence and user controllability. The question asks whether these can be achieved via add-ons alone."}
+  ]
+},
+{
+  source:{title:"ControlVideo: Training-free Controllable Text-to-Video Generation",pid:"529191401a8a5f0a8bdb2a1c01301d76af585a3a"},
+  cited: {title:"FLATTEN: optical FLow-guided ATTENtion for consistent text-to-video editing",pid:""},
+  question:"A question that keeps surfacing for me concerns what truly drives temporal coherence in latent diffusion\u2013based video generation. Many approaches modify cross-frame attention while keeping the same diffusion backbone, sampling procedures, and conditional control modules, yet improvements in consistency are often attributed primarily to the attention design itself. I am not convinced we fully understand how these attention patterns interact with the underlying denoising dynamics or with the conditioning pathways that guide generation. Given that semantic alignment is typically assessed with shared embedding-based metrics and that high-quality diffusion video systems serve as contextual benchmarks, it seems crucial to disentangle whether coherence gains arise from attention structure, sampling behavior, or the conditioning mechanism.",
+  refs:[
+    {id:"r0",title:"Adding Conditional Control to Text-to-Image Diffusion Models",role_src:"Core conditioning architecture",role_cit:"Core conditioning architecture",explanation:"ControlNet's conditioning pathways are present in both systems; the question asks whether consistency gains are really due to attention changes or to this shared conditioning mechanism.",pid:"efbe97d20c4ffe356e8826c01dc550bacc405add"},
+    {id:"r1",title:"Denoising Diffusion Implicit Models",role_src:"Sampling / inversion strategy",role_cit:"Sampling / inversion strategy",explanation:"DDIM-based inversion is the shared sampling procedure both papers use; the question probes whether 'sampling behavior' rather than attention is the true driver of temporal coherence.",pid:"014576b866078524286802b1d0e18628520aa886"},
+    {id:"r2",title:"Denoising Diffusion Probabilistic Models",role_src:"Theoretical denoising framework",role_cit:"Theoretical denoising framework",explanation:"The probabilistic denoising backbone shared by both — 'denoising dynamics' in the question refers to this shared theoretical basis.",pid:"5c126ae3421f05768d8edd97ecd44b1364e2c99a"},
+    {id:"r3",title:"Imagen Video: High Definition Video Generation with Diffusion Models",role_src:"Background benchmark for video quality",role_cit:"Background benchmark for video quality",explanation:"Imagen Video is the shared high-quality reference system both papers situate themselves against — 'high-quality diffusion video systems' in the question.",pid:"498ac9b28c9d87b5b0b93ceb11adef72e5b13d6e"},
+    {id:"r4",title:"Learning Transferable Visual Models From Natural Language Supervision",role_src:"Shared evaluation metric (CLIP score)",role_cit:"Shared evaluation metric (CLIP score)",explanation:"CLIP-based scores are the 'shared embedding-based metrics' both papers use to measure semantic alignment — the question asks whether this shared yardstick adequately disentangles the sources of consistency.",pid:"6f870f7f76a7c0ab3c2bde8f7c9de3f02ef3d29e"}
+  ],
+  annotations:[
+    {phrase:"temporal coherence",type:"source",contribution:"ControlVideo's primary objective: achieving temporal coherence in generated video sequences by injecting cross-frame attention into a frozen T2I model."},
+    {phrase:"latent diffusion\u2013based video generation",type:"source",contribution:"ControlVideo operates in latent diffusion space for video generation — this framing anchors the question's entire scope to the latent diffusion paradigm shared by both seed papers."},
+    {phrase:"cross-frame attention",type:"cited",contribution:"FLATTEN's core contribution: optical flow-guided cross-frame attention that propagates visual features across frames for consistent text-to-video editing."},
+    {phrase:"diffusion backbone",refId:"r2"},
+    {phrase:"sampling procedures",refId:"r1"},
+    {phrase:"conditional control modules",refId:"r0"},
+    {phrase:"attention design",type:"cited",contribution:"FLATTEN's novel attention design (optical flow-guided attention) is its primary claimed innovation — the question asks whether this design truly drives coherence or whether sampling/conditioning are the real drivers."},
+    {phrase:"attention patterns",type:"cited",contribution:"The attention patterns FLATTEN introduces via optical flow guidance are the mechanistic focus — the question asks whether we understand how they interact with the broader denoising and conditioning machinery."},
+    {phrase:"denoising dynamics",refId:"r2"},
+    {phrase:"conditioning pathways",refId:"r0"},
+    {phrase:"semantic alignment",refId:"r4"},
+    {phrase:"shared embedding-based metrics",refId:"r4"},
+    {phrase:"high-quality diffusion video systems",refId:"r3"},
+    {phrase:"sampling behavior",refId:"r1"},
+    {phrase:"conditioning mechanism",refId:"r0"}
+  ]
+}
+],
+hc:[
+{
+  source:{title:"Perinatal thymic-derived CD8\u03b1\u03b2-expressing \u03b3\u03b4 T cells are innate IFN-\u03b3 producers that expand in IL-7R\u2013STAT5B-driven neoplasms",pid:""},
+  cited: {title:"Multimodal profiling reveals site-specific adaptation and tissue residency hallmarks of \u03b3\u03b4 T cells across organs in mice",pid:""},
+  question:"I keep coming back to the gap between how thoroughly \u03b3\u03b4 T cell subsets have been catalogued and how little we understand about what stabilizes or reshapes those identities in vivo. We can now delineate numerous tissue-associated populations with distinct phenotypic signatures, yet it remains unclear whether these groups reflect fixed developmental lineages or flexible states molded by local signals. In particular, I am unsure how lineage history intersects with cues from specific tissue niches or inflammatory environments to sustain, reprogram, or diversify these cells. Resolving whether subset identity is hardwired or continuously instructed by context seems essential for interpreting their roles in both steady-state maintenance and disease.",
+  refs:[
+    {id:"r0",title:"Epithelia Use Butyrophilin-like Molecules to Shape Organ-Specific \u03b3\u03b4 T Cell Compartments",role_src:"Background literature",role_cit:"Background literature",explanation:"Establishes that epithelial butyrophilin-like molecules shape organ-specific \u03b3\u03b4 T cell compartments — the mechanistic grounding for 'tissue niches' as active identity determinants.",pid:"83419706a1e6e57c97b6d16d48b10f8b2a3d7c5a"}
+  ],
+  annotations:[
+    {phrase:"tissue-associated populations with distinct phenotypic signatures",type:"cited",contribution:"The cited paper uses multimodal profiling to delineate site-specific \u03b3\u03b4 T cell populations with distinct phenotypic signatures across organs — directly providing the 'catalogued' landscape the question starts from."},
+    {phrase:"fixed developmental lineages",type:"source",contribution:"The source paper studies perinatal thymic-derived CD8\u03b1\u03b2+ \u03b3\u03b4 T cells — a specific developmental lineage — establishing lineage origin as a key identity determinant the question asks whether identity is 'hardwired.'"},
+    {phrase:"lineage history",type:"source",contribution:"The source paper traces perinatal thymic origin of CD8\u03b1\u03b2+ \u03b3\u03b4 T cells — 'lineage history' captures how the developmental timeline and thymic programming shape innate effector identity."},
+    {phrase:"flexible states molded by local signals",type:"cited",contribution:"The cited multimodal profiling paper reveals site-specific adaptation of \u03b3\u03b4 T cells across organs — these organ-adapted states are precisely the 'flexible states molded by local signals' the question asks about."},
+    {phrase:"tissue niches",refId:"r0"},
+    {phrase:"inflammatory environments",type:"source",contribution:"The source paper examines \u03b3\u03b4 T cells that expand in IL-7R\u2013STAT5B-driven neoplasms and produce innate IFN-\u03b3 — an inflammatory/neoplastic context that actively shapes cell identity."},
+    {phrase:"steady-state maintenance",type:"cited",contribution:"The cited paper profiles \u03b3\u03b4 T cells across organs at homeostasis, establishing tissue residency patterns under steady-state conditions — the baseline the question asks whether identity is 'continuously instructed' by context."}
+  ]
+},
+{
+  source:{title:"HFE genotypes, haemochromatosis diagnosis and clinical outcomes at age 80 years: a prospective cohort study in the UK Biobank",pid:""},
+  cited: {title:"TSAT-Urated Insights: Clarifying the Complexities of Hereditary Hemochromatosis and Its Guidelines",pid:""},
+  question:"I keep coming back to the tension between increasingly precise population-based estimates of genotype penetrance and the uneven clinical detail embedded in routine hospital data. Age-stratified risk figures for that common high-risk iron-overload genotype are often treated as solid anchors for understanding downstream outcomes, including associations with movement disorders, yet the documentation of key liver endpoints such as fibrosis or cirrhosis can be incomplete or inconsistently defined. If diagnostic coding fails to capture subclinical or variably assessed disease, our estimates of risk and clinical expression may be systematically distorted. I am interested in how improved phenotyping or standardized diagnostic criteria might recalibrate penetrance estimates and reshape our interpretation of genotype-associated morbidity across the lifespan.",
+  refs:[
+    {id:"r0",title:"Association of Genetic Variant Linked to Hemochromatosis With Brain MRI Measures of Iron and Movement Disorders",role_src:"Outcome ascertainment via imaging",role_cit:"Evidence for HH genotype and movement disorders",explanation:"Links HFE genotype to movement disorders via MRI iron measures — motivating the question's concern that important outcomes may be obscured by incomplete hospital coding.",pid:"616bc4cb2a5a4f6e7e823d4b3f9c2e1a7b05d3f2"},
+    {id:"r1",title:"Common conditions associated with hereditary haemochromatosis genetic variants: cohort study in UK Biobank",role_src:"Population-level penetrance reference",role_cit:"Penetrance statistics, prevalence in UK Biobank",explanation:"Provides the population-based penetrance estimates both papers reference, while exemplifying the hospital-coding limitations the question interrogates.",pid:"68a421857e4d3c9b1f205a6e8f72b34d9c01a7e3"},
+    {id:"r2",title:"Penetrance of Hemochromatosis in HFE Genotypes in the eMERGE Network",role_src:"Age-dependent penetrance methodology",role_cit:"Age-stratified penetrance evidence",explanation:"Supplies age-stratified penetrance figures for HFE genotypes that both papers treat as empirical anchors — and simultaneously highlights the diagnostic-detail gap the question centers on.",pid:"b2a8c3eb4f61d27a9e350b8c1d4a6f93e72c5810"}
+  ],
+  annotations:[
+    {phrase:"uneven clinical detail embedded in routine hospital data",type:"source",contribution:"The source paper (UK Biobank prospective cohort) relies on hospital-coded diagnoses — this limitation directly motivates the question's concern that key liver endpoints are incompletely captured."},
+    {phrase:"population-based estimates of genotype penetrance",refId:"r1"},
+    {phrase:"Age-stratified risk figures",refId:"r2"},
+    {phrase:"iron-overload genotype",type:"source",contribution:"The source paper characterizes HFE genotypes (C282Y homozygosity) as the causal iron-overload genotype in UK Biobank participants — 'iron-overload genotype' is its direct subject."},
+    {phrase:"movement disorders",refId:"r0"},
+    {phrase:"fibrosis or cirrhosis",type:"source",contribution:"Liver fibrosis and cirrhosis are key clinical endpoints of haemochromatosis that the source paper's hospital-coded UK Biobank data may inadequately capture — motivating the call for improved phenotyping."},
+    {phrase:"diagnostic coding",type:"source",contribution:"The UK Biobank source paper uses hospital diagnostic coding (ICD-10) for outcome ascertainment — the question asks whether this approach adequately captures subclinical endpoints like liver fibrosis."},
+    {phrase:"standardized diagnostic criteria",type:"cited",contribution:"The cited paper (TSAT-Urated Insights) directly addresses inconsistencies in diagnostic criteria and guidelines for hereditary hemochromatosis — the conceptual source for improving phenotyping."},
+    {phrase:"penetrance estimates",refId:"r2"},
+    {phrase:"genotype-associated morbidity",refId:"r1"},
+    {phrase:"lifespan",refId:"r2"}
+  ]
+}
+],
+ns:[
+{
+  source:{title:"Molecular classification and biomarkers of outcome with immunotherapy in extensive-stage SCLC: analyses of the CASPIAN phase 3 study",pid:""},
+  cited: {title:"Small cells \u2013 big issues: biological implications and preclinical advancements in small cell lung cancer",pid:""},
+  question:"I keep coming back to the gap between how we define molecular subtypes of this aggressive lung cancer and how reliably those definitions guide real treatment decisions. We have well-established patterns like TP53 and RB1 loss and increasingly nuanced subtype frameworks, including inflamed and YAP1-associated groups, yet their clinical predictive value remains uncertain. Tools such as blood-based methylation profiling and transcriptomic scoring promise to capture heterogeneity, but it\u2019s unclear whether these classifications consistently forecast benefit from immunotherapy or targeted agents in trial populations. I find myself wondering how robust these subtype labels truly are when tested against patient outcomes, and whether our current models meaningfully inform therapeutic selection.",
+  refs:[
+    {id:"r0",title:"Comprehensive genomic profiles of small cell lung cancer",role_src:"Genomic landscape / mutation frequency",role_cit:"Known genomic features background",explanation:"Establishes near-universal TP53 and RB1 co-mutation as the genomic baseline of SCLC, motivating the question: what do richer subtype frameworks add beyond this floor?",pid:"656a58f5b7c2d8a3e9f014b6c7d3e2a1f8059304"},
+    {id:"r1",title:"Expression patterns and prognostic relevance of subtype-specific transcription factors in SCLC",role_src:"YAP1 expression heterogeneity across subtypes",role_cit:"Transcription factor subtypes in clinical specimens",explanation:"Provides transcriptomic scoring of SCLC subtypes, directly grounding the question's concern about whether such scoring reliably predicts clinical outcomes.",pid:"a09159d2c4f17b6e3d820f51c9b4e07a3d61c8f5"},
+    {id:"r2",title:"First-Line Atezolizumab plus Chemotherapy in Extensive-Stage SCLC",role_src:"Clinical evidence: biomarkers in immunotherapy trial",role_cit:"Context for PD-L1 inhibitor adoption",explanation:"A pivotal immunotherapy trial both papers reference for contextualizing predictive biomarkers — grounding the question about whether subtype definitions forecast immunotherapy benefit.",pid:"b16ce24d3e7a9f52b016c8d4a3f27e59b0143c87"},
+    {id:"r3",title:"Molecular Subtypes of Primary SCLC Tumors and Their Associations with Neuroendocrine and Therapeutic Markers",role_src:"Subtype immune signatures and caveats",role_cit:"Expression markers and immune phenotypes in SCLC",explanation:"Documents the subtype framework and its classification caveats — directly motivating the question's worry about whether 'subtype labels' are robust across methods.",pid:"83d70d8b1c4a6e2f9b350d7c8e019f4a6b27c53e"},
+    {id:"r4",title:"Patterns of transcription factor programs and immune pathway activation define four major subtypes of SCLC",role_src:"Subtype assignment method; SCLC-I\u2013immunotherapy link",role_cit:"SCLC-I definition and immune phenotype",explanation:"Defines the four-subtype framework including the inflamed (SCLC-I) subtype with immunotherapy vulnerability — the conceptual anchor for the question's focus on clinically guiding therapy.",pid:"675213af8b3d1e7c4f029a6b5d8e3f01c9274a80"},
+    {id:"r5",title:"Tarlatamab, a First-in-Class DLL3-Targeted Bispecific T-Cell Engager, in Recurrent SCLC",role_src:"DLL3 targeted therapy as future direction",role_cit:"Trial evidence for DLL3-targeted patient selection",explanation:"Represents the targeted-agent frontier — providing clinical evidence for whether subtype-informed biomarker selection (DLL3) guides patient benefit from novel agents.",pid:"bdb9b55a2e7f14c638d052b9a1e4c87f3d06b291"},
+    {id:"r6",title:"YAP1 Expression in Small Cell Lung Cancer Defines a Distinct Subtype with T-cell Inflamed Phenotype",role_src:"T-cell inflamed gene signature; SCLC-Y subtype definition",role_cit:"Controversies over YAP1-driven subtypes",explanation:"Defines the YAP1-associated subtype and T-cell inflamed gene signature — directly referenced in the question's concern about whether YAP1 and inflamed group labels are clinically valid.",pid:"c0b21f2e9a3d7f51b8264c0e7a9f23d4b18e5c72"},
+    {id:"r7",title:"cfDNA methylome profiling for detection and subtyping of small cell lung cancers",role_src:"Blood-based subtyping technology",role_cit:"cfDNA methylation correlating with SCLC subtypes",explanation:"Provides the blood-based methylation profiling approach both papers discuss as a tool for non-invasive subtype identification — directly motivating the question about reliable classification.",pid:"ccf395068b1d4a7e3f920c5d6b2e8f017a34c85b"}
+  ],
+  annotations:[
+    {phrase:"how we define molecular subtypes",type:"source",contribution:"The CASPIAN trial (source) performs molecular classification of SCLC to ask whether subtype definitions predict immunotherapy outcomes — it is the empirical test bed for 'how we define' translating into 'how reliably they guide.'"},
+    {phrase:"aggressive lung cancer",type:"cited",contribution:"The cited paper (Small cells \u2013 big issues) frames SCLC explicitly as an aggressive cancer with unique biological challenges, positioning it as the disease in need of better subtype-guided treatment."},
+    {phrase:"real treatment decisions",type:"source",contribution:"CASPIAN is a phase 3 clinical trial — its population and endpoints directly represent real treatment decision contexts; the question asks whether subtype analyses from this trial inform practice."},
+    {phrase:"TP53 and RB1 loss",refId:"r0"},
+    {phrase:"nuanced subtype frameworks",refId:"r3"},
+    {phrase:"inflamed",refId:"r4"},
+    {phrase:"YAP1-associated groups",refId:"r6"},
+    {phrase:"clinical predictive value",type:"cited",contribution:"The cited review (Small cells \u2013 big issues) synthesizes preclinical and biological evidence about SCLC subtypes, explicitly framing the gap between biological characterization and clinical predictive utility."},
+    {phrase:"blood-based methylation profiling",refId:"r7"},
+    {phrase:"transcriptomic scoring",refId:"r1"},
+    {phrase:"heterogeneity",refId:"r0"},
+    {phrase:"immunotherapy",refId:"r2"},
+    {phrase:"targeted agents",refId:"r5"},
+    {phrase:"trial populations",type:"source",contribution:"CASPIAN is a phase 3 randomized controlled trial — 'trial populations' directly refers to the patient cohort enrolled in this source study, where biomarker-subtype analyses were performed."},
+    {phrase:"subtype labels",refId:"r3"},
+    {phrase:"patient outcomes",type:"source",contribution:"CASPIAN is a clinical outcomes trial measuring overall survival and PFS — 'patient outcomes' are exactly what it quantifies, and the question asks whether subtype labels predict them reliably."},
+    {phrase:"therapeutic selection",type:"source",contribution:"Identifying molecular subtype biomarkers to guide immunotherapy and targeted agent selection is the explicit clinical goal of the CASPIAN subgroup analyses."}
+  ]
+},
+{
+  source:{title:"Intrathecal injection of allogeneic hUCMSC-derived exosomes in complete subacute spinal cord injury: a first-in-human, phase I clinical trial",pid:""},
+  cited: {title:"Exosomes as promising bioactive materials in the treatment of spinal cord injury",pid:""},
+  question:"A question that keeps resurfacing in my mind concerns the translational gap between well-characterized molecular mechanisms in experimental models and the clinical responses observed in patients receiving exosome-based therapies for spinal cord injury. Preclinical work consistently links these vesicles to modulation of inflammatory cascades, shifts in macrophage polarization through reactive oxygen species\u2013related signaling pathways, suppression of neurotoxic astrocyte phenotypes, stabilization of the blood\u2013spinal cord barrier, and activation of pro-survival pathways. Yet in human studies, outcomes are largely functional and symptomatic, with limited insight into whether these same molecular events are actually occurring in vivo. I am increasingly interested in how we might directly interrogate these pathways in patients to establish mechanistic relevance alongside clinical improvement.",
+  refs:[
+    {id:"r0",title:"Dental pulp stem cell-derived exosomes suppress M1 macrophage polarization via ROS-MAPK-NF\u03baB after SCI",role_src:"Background: macrophage polarization mechanism",role_cit:"Experimental methodology; ROS pathway",explanation:"Demonstrates the ROS-MAPK-NF\u03baB mechanism linking exosomes to macrophage polarization suppression — the specific pathway the question identifies as well-established preclinically.",pid:"b80e8da4c7f23d1e6b950a4f8c26d3e17b054902"},
+    {id:"r1",title:"Nerve Stem Cell-Derived Exosomes with FTY720 Promote SCI Recovery via PTEN/AKT Signaling",role_src:"Background: pro-survival pathway",role_cit:"Background literature",explanation:"Establishes the PTEN/AKT pro-survival pathway as a key mechanism for exosome-mediated SCI recovery — the 'pro-survival pathways' the question flags as preclinically known.",pid:"6ebee00fc9a14d25b837f06e2c59a1d3780b4e31"},
+    {id:"r2",title:"Human Bone Marrow MSC-Derived Exosomes Attenuate Blood\u2013Spinal Cord Barrier Disruption via TIMP2/MMP",role_src:"Measurement technique; barrier stabilization",role_cit:"Background literature",explanation:"Documents blood\u2013spinal cord barrier stabilization by MSC exosomes via TIMP2/MMP — directly supporting the question's framing of barrier preservation as a well-established preclinical mechanism.",pid:"031876005e9b3c7d1f240a8b6e7d4c21f90a5b83"},
+    {id:"r3",title:"MSC-Derived Exosomes Reduce A1 Astrocytes via NF\u03baB P65 Downregulation in SCI",role_src:"Background: neurotoxic astrocyte suppression",role_cit:"Background literature",explanation:"Shows exosomes suppress neurotoxic A1 astrocyte activation — the 'neurotoxic astrocyte phenotypes' the question highlights as preclinically characterized but clinically unverified.",pid:"835c989c4b2e7f81d0365a9c1f8e4d52b70934a7"},
+    {id:"r4",title:"The biology, function, and biomedical applications of exosomes",role_src:"Foundational exosome biology",role_cit:"Foundational exosome biology",explanation:"The foundational review establishing exosomes as therapeutic vehicles — cited by both papers and providing the biological rationale for the entire treatment paradigm.",pid:"ac5154c6e7d3b91f042a8c5e9f17d604b3082a65"},
+    {id:"r5",title:"hucMSC-derived exosomes promote functional recovery in SCI mice via inflammation attenuation",role_src:"Background: functional recovery in animal model",role_cit:"Background: functional outcome evidence",explanation:"Demonstrates functional recovery in the same exosome type (hucMSC) used in the phase I trial — the preclinical 'functional and symptomatic' outcomes the question asks whether they translate to humans.",pid:"51a96d04b7c3e21f9b480d7a6c5e2f83d01049b6"}
+  ],
+  annotations:[
+    {phrase:"translational gap",type:"source",contribution:"The source is the first-in-human phase I trial — it represents the clinical side of the translational gap between well-characterized preclinical exosome science and patient application."},
+    {phrase:"molecular mechanisms",type:"cited",contribution:"The cited review (Exosomes as bioactive materials) synthesizes well-characterized molecular mechanisms from experimental models — it is the preclinical knowledge base the question contrasts with clinical reality."},
+    {phrase:"experimental models",type:"cited",contribution:"The cited review synthesizes preclinical evidence across experimental models — it is the 'well-characterized' preclinical landscape the question contrasts with the clinical reality."},
+    {phrase:"clinical responses observed in patients",type:"source",contribution:"The source is the first-in-human phase I trial of intrathecal hUCMSC-derived exosomes — it is the direct origin of clinical response data the question asks how to mechanistically interpret."},
+    {phrase:"exosome-based therapies",refId:"r4"},
+    {phrase:"vesicles",refId:"r4"},
+    {phrase:"Preclinical work",type:"cited",contribution:"The cited review (Exosomes as bioactive materials) is precisely the synthesis of preclinical work on exosomes for SCI — it is the accumulated evidence base the question asks whether it translates to humans."},
+    {phrase:"inflammatory cascades",refId:"r0"},
+    {phrase:"macrophage polarization through reactive oxygen species\u2013related signaling pathways",refId:"r0"},
+    {phrase:"suppression of neurotoxic astrocyte phenotypes",refId:"r3"},
+    {phrase:"stabilization of the blood\u2013spinal cord barrier",refId:"r2"},
+    {phrase:"pro-survival pathways",refId:"r1"},
+    {phrase:"human studies",type:"source",contribution:"The phase I clinical trial (source) is the first human study of intrathecal hUCMSC-derived exosomes — 'human studies' yield functional/symptomatic outcomes but without the mechanistic readouts present in animal models."},
+    {phrase:"functional and symptomatic",refId:"r5"},
+    {phrase:"mechanistic relevance",type:"source",contribution:"The phase I trial lacks in-vivo mechanistic readouts — the question calls for establishing mechanistic relevance alongside clinical improvement in future trials."}
+  ]
+}
+],
+hum:[
+{
+  source:{title:"Ethical concerns in caring for persons with anorexia nervosa: content analysis of ethics consultation documentation",pid:""},
+  cited: {title:"Clinical, legal and ethical implications of coercion and compulsory treatment in eating disorders: rapid review",pid:""},
+  question:"I keep wondering whether the ethical frameworks that shape debates about coercion, autonomy, and possible transitions to palliative approaches in severe anorexia truly capture what unfolds in day-to-day clinical deliberations. Widely cited discussions set important boundaries for when involuntary measures may be justified and emphasize patient-centered care, yet these principles often appear abstracted from the textured realities of specific cases. When ethical concerns are recorded in real consultations, they may surface in more fragmented, situational, or even contradictory ways. A question that feels pressing to me is how these lived ethical tensions might challenge, complicate, or refine the dominant conceptual narratives about limits of intervention and respect for patient agency.",
+  refs:[
+    {id:"r0",title:"Medical futility and psychiatry: palliative care as a last resort in refractory anorexia nervosa",role_src:"Background framework",role_cit:"Background framework",explanation:"Introduces and debates the palliative/hospice care option for treatment-refractory AN — providing the conceptual frame for 'transitions to palliative approaches' as one pole of the coercion-vs-autonomy debate.",pid:"3677fe66a2b9c41e7d850f3c9a1e6d72b08430f5"},
+    {id:"r1",title:"Perspectives on Involuntary Treatment of Anorexia Nervosa",role_src:"Background framework",role_cit:"Background framework",explanation:"Surveys ethical and clinical perspectives on compulsory treatment in AN — establishing the coercion-autonomy tension as the central conceptual axis the question asks whether case-level consultation data can challenge.",pid:"ba21c12b3f6d80e4c1792b5a0d3e9f56c4701832"}
+  ],
+  annotations:[
+    {phrase:"ethical frameworks",type:"cited",contribution:"The cited rapid review synthesizes the dominant ethical and legal frameworks around coercion and compulsory treatment in eating disorders — it represents the overarching frameworks the question asks whether they capture clinical reality."},
+    {phrase:"day-to-day clinical deliberations",type:"source",contribution:"The source paper performs content analysis of actual ethics consultation documentation — 'day-to-day clinical deliberations' is literally what those records contain."},
+    {phrase:"coercion, autonomy",refId:"r1"},
+    {phrase:"transitions to palliative approaches",refId:"r0"},
+    {phrase:"severe anorexia",type:"source",contribution:"The source paper documents ethics consultations specifically for persons with anorexia nervosa — 'severe anorexia' is the clinical context in which these ethical tensions are lived out."},
+    {phrase:"ethical concerns are recorded in real consultations",type:"source",contribution:"The source paper performs content analysis of actual documented ethics consultations — it is precisely the 'real consultation' data the question asks whether it can challenge abstract frameworks."},
+    {phrase:"Widely cited discussions set important boundaries",type:"cited",contribution:"The cited rapid review synthesizes widely-cited ethical and legal frameworks on coercion and compulsory treatment — it represents the 'widely cited discussions' the question questions."},
+    {phrase:"involuntary measures",refId:"r1"},
+    {phrase:"patient-centered care",refId:"r1"},
+    {phrase:"limits of intervention",refId:"r0"},
+    {phrase:"patient agency",refId:"r1"}
+  ]
+},
+{
+  source:{title:"Strategic Adaptation in Islamic Education Quality Management: Navigating Social Developments for Sustainable Educational Outcomes",pid:""},
+  cited: {title:"Innovative Marketing Strategies for the Transformation of Islamic Education",pid:""},
+  question:"I keep wondering about the quiet disconnect between efforts to strengthen internal educational quality and the push to enhance institutional visibility. Digital tools are increasingly used to track student progress and inform curriculum refinement, yet similar technologies are also deployed to measure outreach impact and public engagement. Both are framed as part of necessary institutional transformation, especially within Islamic education facing rapid social change. Still, I am not sure these initiatives truly speak to one another. Are systems designed for academic improvement meaningfully integrated with strategies for branding and recruitment, or do they evolve in parallel? This unresolved tension feels like an important gap in understanding how transformation actually unfolds.",
+  refs:[
+    {id:"r0",title:"Holistic Management in Increasing Graduates\u2019 Competence in Madrasa Based on Pesantren",role_src:"Technological monitoring for academic quality",role_cit:"Digital marketing performance measurement",explanation:"Examines holistic management and digital monitoring in Islamic schools — grounding the question's concern about whether academic quality-tracking tools are integrated with or parallel to marketing technologies.",pid:"4261b3a7d9e1f83c0b245a7e6c9f3d01b8250734"},
+    {id:"r1",title:"Transforming Organizational Quality Through Effective Administrative Training",role_src:"Managing social change / background",role_cit:"Benefits of marketing-driven transformation",explanation:"Frames organizational transformation through administrative practices as a shared reference — grounding the question's focus on whether internal quality improvement and external branding form a coherent strategy.",pid:"3b8fee77c2a4d9e1f605b8d3a7c0e21f4b930561"}
+  ],
+  annotations:[
+    {phrase:"strengthen internal educational quality",type:"source",contribution:"The source paper focuses on quality management in Islamic education — adapting internal quality systems to social change is its core concern, directly grounding this side of the tension."},
+    {phrase:"enhance institutional visibility",type:"cited",contribution:"The cited paper focuses on innovative marketing strategies for Islamic education — i.e., strategies to enhance institutional visibility and outreach, the other side of the tension."},
+    {phrase:"digital tools",refId:"r0"},
+    {phrase:"track student progress and inform curriculum refinement",refId:"r0"},
+    {phrase:"outreach impact and public engagement",type:"cited",contribution:"The cited paper (Innovative Marketing Strategies for Islamic Education) focuses on marketing as a tool for outreach, public engagement, and visibility enhancement — this phrase captures its core purpose."},
+    {phrase:"Islamic education facing rapid social change",type:"source",contribution:"The source paper's subtitle is 'Navigating Social Developments for Sustainable Educational Outcomes' — rapid social change in Islamic education is its central context and motivation."},
+    {phrase:"institutional transformation",refId:"r1"},
+    {phrase:"academic improvement",type:"source",contribution:"The source paper focuses on quality management for sustainable educational outcomes in Islamic schools — academic improvement is its stated internal goal, contrasted with the cited paper's marketing focus."},
+    {phrase:"branding and recruitment",type:"cited",contribution:"The cited paper on innovative marketing strategies for Islamic education directly addresses how marketing (including branding and recruitment strategies) can transform institutional position and visibility."},
+    {phrase:"transformation actually unfolds",refId:"r1"}
+  ]
+}
+]
+};
+
+// ── utilities ─────────────────────────────────────────────────────────────────
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function hexRgba(h,a){const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);return`rgba(${r},${g},${b},${a})`}
+
+function annColor(ann, refMap){
+  if(ann.refId) return refMap[ann.refId].color;
+  if(ann.type==='source') return SRC_COLOR;
+  if(ann.type==='cited')  return CIT_COLOR;
+  return '#888';
+}
+
+function annotateText(text, annotations, refMap){
+  const spans=[];
+  for(const ann of annotations){
+    let idx=0;
+    while(true){
+      const pos=text.indexOf(ann.phrase,idx);
+      if(pos===-1) break;
+      spans.push({start:pos, end:pos+ann.phrase.length, ann});
+      idx=pos+ann.phrase.length;
+    }
+  }
+  spans.sort((a,b)=>a.start-b.start);
+  const merged=[];
+  for(const s of spans){
+    if(merged.length && s.start<merged[merged.length-1].end) continue;
+    merged.push(s);
+  }
+  let html='', cursor=0;
+  for(const {start,end,ann} of merged){
+    html+=esc(text.slice(cursor,start));
+    const c=annColor(ann,refMap);
+    const key=ann.refId||('seed-'+ann.type);
+    html+=`<span class="ref-hl" style="background:${hexRgba(c,.17)};border-bottom:2.5px solid ${c}" data-key="${key}">${esc(text.slice(start,end))}</span>`;
+    cursor=end;
+  }
+  html+=esc(text.slice(cursor));
+  return html;
+}
+
+// ── popup ─────────────────────────────────────────────────────────────────────
+const popup=document.getElementById('popup');
+document.getElementById('popClose').onclick=()=>popup.classList.remove('visible');
+document.addEventListener('click',e=>{
+  if(!popup.contains(e.target)&&!e.target.classList.contains('ref-hl')&&!e.target.classList.contains('seed-pill')&&!e.target.classList.contains('leg'))
+    popup.classList.remove('visible');
+});
+
+function posPopup(e){
+  popup.classList.add('visible');
+  const vw=window.innerWidth, vh=window.innerHeight;
+  const rect=popup.getBoundingClientRect();
+  const pw=rect.width||365, ph=rect.height||240;
+  let x=e.clientX+14, y=e.clientY+14;
+  if(x+pw>vw-8) x=e.clientX-pw-8;
+  if(y+ph>vh-8) y=e.clientY-ph-8;
+  popup.style.left=Math.max(8,x)+'px';
+  popup.style.top=Math.max(8,y)+'px';
+}
+
+function showRefPopup(e, ref, q){
+  const pid=ref.pid;
+  const url=pid?`https://www.semanticscholar.org/paper/${pid}`:null;
+  document.getElementById('popKind').textContent='Intersected Reference';
+  document.getElementById('popKind').className='pop-kind k-ref';
+  document.getElementById('popTitle').innerHTML=url
+    ?`<a href="${url}" target="_blank">${esc(ref.title)} ↗</a>`
+    :esc(ref.title);
+  let body=`<div class="pop-row"><strong>In source:</strong><span>${esc(ref.role_src)}</span></div>`;
+  body+=`<div class="pop-row"><strong>In cited:</strong><span>${esc(ref.role_cit)}</span></div>`;
+  body+=`<hr class="pop-divider"><div class="pop-contrib">${esc(ref.explanation)}</div>`;
+  document.getElementById('popBody').innerHTML=body;
+  posPopup(e);
+}
+
+function showSeedPopup(e, paper, type, contribution, q){
+  const pid=paper.pid;
+  const url=pid?`https://www.semanticscholar.org/paper/${pid}`:null;
+  const isSrc=type==='source';
+  document.getElementById('popKind').textContent=isSrc?'Source Paper':'Cited Paper';
+  document.getElementById('popKind').className='pop-kind '+(isSrc?'k-src':'k-cit');
+  document.getElementById('popTitle').innerHTML=url
+    ?`<a href="${url}" target="_blank">${esc(paper.title)} ↗</a>`
+    :esc(paper.title);
+  const role=isSrc?'Source (Paper A)':'Cited (Paper B)';
+  let body=`<div class="pop-row"><strong>Role:</strong><span>Seed paper — ${role}</span></div>`;
+  if(contribution) body+=`<hr class="pop-divider"><div class="pop-contrib">${esc(contribution)}</div>`;
+  document.getElementById('popBody').innerHTML=body;
+  posPopup(e);
+}
+
+// ── render ────────────────────────────────────────────────────────────────────
+function renderAll(domain){
+  const dc=DOMAIN_COLOR[domain];
+  const qs=DATA[domain];
+  let html='';
+
+  qs.forEach((q,qi)=>{
+    const refMap={};
+    q.refs.forEach((r,i)=>{r.color=REF_COLORS[i%REF_COLORS.length]; refMap[r.id]=r;});
+    const annMap={};
+    q.annotations.forEach(a=>{
+      if(a.refId) annMap[a.refId]=a;
+      else annMap['seed-'+a.type]=a;
+    });
+
+    const annotated=annotateText(q.question, q.annotations, refMap);
+
+    // legend: seed papers first, then refs
+    let legHtml='';
+    // source seed
+    legHtml+=`<span class="leg" data-seed="source" data-qi="${qi}">
+      <span class="leg-dot" style="background:${SRC_COLOR}"></span>
+      <span>${esc(q.source.title.length>52?q.source.title.slice(0,52)+'\u2026':q.source.title)}</span>
+      <span class="leg-tag src-tag">source</span>
+    </span>`;
+    // cited seed
+    legHtml+=`<span class="leg" data-seed="cited" data-qi="${qi}">
+      <span class="leg-dot" style="background:${CIT_COLOR}"></span>
+      <span>${esc(q.cited.title.length>52?q.cited.title.slice(0,52)+'\u2026':q.cited.title)}</span>
+      <span class="leg-tag cit-tag">cited</span>
+    </span>`;
+    // refs
+    q.refs.forEach(r=>{
+      legHtml+=`<span class="leg" data-ref="${r.id}" data-qi="${qi}">
+        <span class="leg-dot" style="background:${r.color}"></span>
+        <span>${esc(r.title.length>52?r.title.slice(0,52)+'\u2026':r.title)}</span>
+        <span class="leg-tag ref-tag">ref</span>
+      </span>`;
+    });
+
+    html+=`
+<div class="qcard" style="--dc:${dc}" data-qi="${qi}" data-domain="${domain}">
+  <div class="qcard-label">${esc(DOMAIN_LABEL[domain])} &nbsp;&middot;&nbsp; Q${qi+1}</div>
+  <div class="seed-row">
+    <span class="seed-pill src" data-seed="source" data-qi="${qi}">
+      <span class="dot"></span>${esc(q.source.title.length>56?q.source.title.slice(0,56)+'\u2026':q.source.title)}
+    </span>
+    <span class="arrow">&times;</span>
+    <span class="seed-pill cit" data-seed="cited" data-qi="${qi}">
+      <span class="dot"></span>${esc(q.cited.title.length>56?q.cited.title.slice(0,56)+'\u2026':q.cited.title)}
+    </span>
+  </div>
+  <div class="qtext">${annotated}</div>
+  <div class="legend-section">
+    <div class="legend-title">Sources &amp; References</div>
+    <div class="legend">${legHtml}</div>
+  </div>
+</div>`;
+  });
+
+  document.getElementById('questions').innerHTML=html;
+
+  // events: highlights in text
+  document.querySelectorAll('.ref-hl').forEach(el=>{
+    el.addEventListener('click',e=>{
+      e.stopPropagation();
+      const card=el.closest('.qcard');
+      const qi=+card.dataset.qi, dm=card.dataset.domain;
+      const q=DATA[dm][qi];
+      const refMap={};
+      q.refs.forEach((r,i)=>{r.color=REF_COLORS[i%REF_COLORS.length]; refMap[r.id]=r;});
+      const key=el.dataset.key;
+      if(key.startsWith('seed-')){
+        const type=key.replace('seed-','');
+        const paper=type==='source'?q.source:q.cited;
+        const ann=q.annotations.find(a=>a.type===type);
+        // find the annotation matching this span's text
+        const spanText=el.textContent;
+        const matchedAnn=q.annotations.find(a=>a.type===type&&a.phrase===spanText)||q.annotations.find(a=>a.type===type);
+        showSeedPopup(e, paper, type, matchedAnn?matchedAnn.contribution:'', q);
+      } else {
+        showRefPopup(e, refMap[key], q);
+      }
+    });
+  });
+
+  // events: seed pills
+  document.querySelectorAll('.seed-pill').forEach(el=>{
+    el.addEventListener('click',e=>{
+      e.stopPropagation();
+      const qi=+el.dataset.qi, dm=el.closest('.qcard').dataset.domain;
+      const q=DATA[dm][qi];
+      const type=el.dataset.seed;
+      const paper=type==='source'?q.source:q.cited;
+      showSeedPopup(e, paper, type, '', q);
+    });
+  });
+
+  // events: legend items
+  document.querySelectorAll('.leg').forEach(el=>{
+    el.addEventListener('click',e=>{
+      e.stopPropagation();
+      const qi=+el.dataset.qi, dm=el.closest('.qcard').dataset.domain;
+      const q=DATA[dm][qi];
+      const refMap={};
+      q.refs.forEach((r,i)=>{r.color=REF_COLORS[i%REF_COLORS.length]; refMap[r.id]=r;});
+      if(el.dataset.ref){
+        showRefPopup(e, refMap[el.dataset.ref], q);
+      } else {
+        const type=el.dataset.seed;
+        const paper=type==='source'?q.source:q.cited;
+        const ann=q.annotations.find(a=>a.type===type);
+        showSeedPopup(e, paper, type, ann?ann.contribution:'', q);
+      }
+    });
+  });
+}
+
+// ── tabs ──────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    popup.classList.remove('visible');
+    renderAll(tab.dataset.d);
+  });
+});
+
+renderAll('cs');
+</script>
+</body>
+</html>
