@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sci-BrowseComp — Question Generation Constraints</title>
+<title>Scientific IR Task 6</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;color:#1a1a2e;line-height:1.65}
@@ -77,8 +77,8 @@ header p{font-size:.9rem;color:#555;max-width:700px;line-height:1.6}
 <body>
 <div class="page">
   <header>
-    <h1>Sci-BrowseComp &mdash; Question Generation Constraints</h1>
-    <p>Each question was generated from two <strong>seed papers</strong> (blue &amp; green) sharing <strong>intersected references</strong> (orange/purple/etc.). Highlighted phrases show exactly which paper steered that concept. Click any highlight to see the paper and its role.</p>
+    <h1>Scientific IR Task 6</h1>
+    <p>Each question was generated from two seed papers — <strong>Source Paper A</strong> (blue) and <strong>Source Paper B</strong> (green) — sharing <strong>intersected references</strong> (orange/purple/etc.). Highlighted phrases show exactly which paper steered that concept. Click any highlight to see the paper and its role.</p>
   </header>
   <div class="tabs">
     <div class="tab active" data-d="cs">Computer Science</div>
@@ -383,8 +383,8 @@ function showRefPopup(e, ref, q){
   document.getElementById('popTitle').innerHTML=url
     ?`<a href="${url}" target="_blank">${esc(ref.title)} ↗</a>`
     :esc(ref.title);
-  let body=`<div class="pop-row"><strong>In source:</strong><span>${esc(ref.role_src)}</span></div>`;
-  body+=`<div class="pop-row"><strong>In cited:</strong><span>${esc(ref.role_cit)}</span></div>`;
+  let body=`<div class="pop-row"><strong>In Paper A:</strong><span>${esc(ref.role_src)}</span></div>`;
+  body+=`<div class="pop-row"><strong>In Paper B:</strong><span>${esc(ref.role_cit)}</span></div>`;
   body+=`<hr class="pop-divider"><div class="pop-contrib">${esc(ref.explanation)}</div>`;
   document.getElementById('popBody').innerHTML=body;
   posPopup(e);
@@ -394,12 +394,12 @@ function showSeedPopup(e, paper, type, contribution, q){
   const pid=paper.pid;
   const url=pid?`https://www.semanticscholar.org/paper/${pid}`:null;
   const isSrc=type==='source';
-  document.getElementById('popKind').textContent=isSrc?'Source Paper':'Cited Paper';
+  document.getElementById('popKind').textContent=isSrc?'Source Paper A':'Source Paper B';
   document.getElementById('popKind').className='pop-kind '+(isSrc?'k-src':'k-cit');
   document.getElementById('popTitle').innerHTML=url
     ?`<a href="${url}" target="_blank">${esc(paper.title)} ↗</a>`
     :esc(paper.title);
-  const role=isSrc?'Source (Paper A)':'Cited (Paper B)';
+  const role=isSrc?'Source Paper A':'Source Paper B';
   let body=`<div class="pop-row"><strong>Role:</strong><span>Seed paper — ${role}</span></div>`;
   if(contribution) body+=`<hr class="pop-divider"><div class="pop-contrib">${esc(contribution)}</div>`;
   document.getElementById('popBody').innerHTML=body;
@@ -429,13 +429,13 @@ function renderAll(domain){
     legHtml+=`<span class="leg" data-seed="source" data-qi="${qi}">
       <span class="leg-dot" style="background:${SRC_COLOR}"></span>
       <span>${esc(q.source.title.length>52?q.source.title.slice(0,52)+'\u2026':q.source.title)}</span>
-      <span class="leg-tag src-tag">source</span>
+      <span class="leg-tag src-tag">Paper A</span>
     </span>`;
     // cited seed
     legHtml+=`<span class="leg" data-seed="cited" data-qi="${qi}">
       <span class="leg-dot" style="background:${CIT_COLOR}"></span>
       <span>${esc(q.cited.title.length>52?q.cited.title.slice(0,52)+'\u2026':q.cited.title)}</span>
-      <span class="leg-tag cit-tag">cited</span>
+      <span class="leg-tag cit-tag">Paper B</span>
     </span>`;
     // refs
     q.refs.forEach(r=>{
@@ -451,11 +451,11 @@ function renderAll(domain){
   <div class="qcard-label">${esc(DOMAIN_LABEL[domain])} &nbsp;&middot;&nbsp; Q${qi+1}</div>
   <div class="seed-row">
     <span class="seed-pill src" data-seed="source" data-qi="${qi}">
-      <span class="dot"></span>${esc(q.source.title.length>56?q.source.title.slice(0,56)+'\u2026':q.source.title)}
+      <span class="dot"></span><strong>A&nbsp;</strong>${esc(q.source.title.length>54?q.source.title.slice(0,54)+'\u2026':q.source.title)}
     </span>
     <span class="arrow">&times;</span>
     <span class="seed-pill cit" data-seed="cited" data-qi="${qi}">
-      <span class="dot"></span>${esc(q.cited.title.length>56?q.cited.title.slice(0,56)+'\u2026':q.cited.title)}
+      <span class="dot"></span><strong>B&nbsp;</strong>${esc(q.cited.title.length>54?q.cited.title.slice(0,54)+'\u2026':q.cited.title)}
     </span>
   </div>
   <div class="qtext">${annotated}</div>
